@@ -1,4 +1,5 @@
 import { client, authHeaders } from '../src/client';
+import { expectPdf } from '../src/pdf';
 import { Session, signInAsAdmin } from '../src/auth';
 import {
   createService,
@@ -20,15 +21,13 @@ describe('V1::ServicesController', () => {
   });
 
   it('calculates chargeable service days for a date range', async () => {
-    const { beginning, ending } = normalServiceRange(500);
-
     const response = await client.get('/v1/services/calculate_service_days', {
-      params: { beginning, ending },
+      params: { beginning: '2018-01-01', ending: '2018-01-26' },
       headers: authHeaders(admin.token),
     });
 
     expect(response.status).toBe(200);
-    expect(response.data).toEqual({ result: expect.any(Number) });
+    expect(response.data).toEqual({ result: 26 });
   });
 
   it('lets an admin create and confirm a service, and rejects an overlapping create', async () => {
@@ -136,15 +135,13 @@ describe('V1::ServicesController', () => {
   });
 
   it('calculates an ending date for a given number of service days', async () => {
-    const { beginning } = normalServiceRange(530);
-
     const response = await client.get('/v1/services/calculate_ending', {
-      params: { beginning, service_days: 26 },
+      params: { beginning: '2018-01-01', service_days: 26 },
       headers: authHeaders(admin.token),
     });
 
     expect(response.status).toBe(200);
-    expect(response.data).toEqual({ result: expect.any(String) });
+    expect(response.data).toEqual({ result: '2018-01-26' });
   });
 
   it('shows a single service as json and pdf, and lets an admin update it', async () => {
@@ -153,13 +150,30 @@ describe('V1::ServicesController', () => {
 
     const showResponse = await client.get(`/v1/services/${service.id}`, { headers: authHeaders(admin.token) });
     expect(showResponse.status).toBe(200);
-    expect(showResponse.data.id).toBe(service.id);
+    expect(showResponse.data).toEqual({
+      id: service.id,
+      user_id: user.id,
+      service_specification_id: serviceSpecificationId,
+      beginning: service.beginning,
+      ending: service.ending,
+      service_days: 26,
+      service_type: 'normal',
+      confirmation_date: null,
+      eligible_paid_vacation_days: 0,
+      first_swo_service: true,
+      long_service: false,
+      probation_service: false,
+      starts_on_saturday: false,
+      deletable: true,
+      work_record_available: false,
+      service_specification: { identification_number: expect.any(String), name: expect.any(String) },
+    });
 
     const pdfResponse = await client.get(`/v1/services/${service.id}.pdf`, {
       params: { token: admin.token },
+      responseType: 'arraybuffer',
     });
-    expect(pdfResponse.status).toBe(200);
-    expect(pdfResponse.headers['content-type']).toContain('pdf');
+    expectPdf(pdfResponse);
 
     const newEnding = new Date(service.ending);
     newEnding.setUTCDate(newEnding.getUTCDate() + 7);
@@ -176,6 +190,18 @@ describe('V1::ServicesController', () => {
     );
     expect(updateResponse.status).toBe(200);
     expect(updateResponse.data.ending).toBe(newEndingIso);
+  });
+
+  it('forbids a civil servant from confirming a service', async () => {
+    const service = await createService(admin.token, civilServant.userId, serviceSpecificationId, 537);
+
+    const response = await client.put(
+      `/v1/services/${service.id}/confirm`,
+      {},
+      { headers: authHeaders(civilServant.token) }
+    );
+
+    expect(response.status).toBe(401);
   });
 
   it('forbids a civil servant from viewing the services index', async () => {

@@ -89,4 +89,40 @@ jobs:
       - name: Migrate DB && Tests && Lint
         run: docker compose -f docker-compose.ci.yml run -T api /tmp/wait-for-it.sh mysql:3306 -s -t 50 -- bash -c "bundle install --jobs=8 && bin/rails db:create db:schema:load && bin/test && bin/lint"
 
-      
+  integration-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Build and start the API
+        run: |
+          docker compose build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" api
+          docker compose up -d mysql valkey
+          timeout 60 bash -c 'until docker compose exec -T mysql mariadb -h 127.0.0.1 -uroot -e "SELECT 1"; do sleep 1; done'
+          docker compose run --rm -T api bin/rails db:create db:schema:load
+          docker compose up -d api
+          timeout 60 bash -c 'until curl -fsS http://localhost:28000/v1/regional_centers; do sleep 1; done'
+
+      - name: Integration tests
+        working-directory: integration-tests
+        run: npm ci && npm test
+
+      - name: API logs
+        if: failure()
+        run: docker compose logs --tail 300 api
+
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Boot the production image and process a job
+        run: integration-tests/production-smoke.sh
