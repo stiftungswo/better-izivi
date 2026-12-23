@@ -1,4 +1,4 @@
-FROM ruby:3.4.10
+FROM ruby:3.4.13
 
 ARG UID=1000
 ARG GID=1000

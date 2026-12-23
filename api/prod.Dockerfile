@@ -1,4 +1,4 @@
-FROM ruby:3.4.10
+FROM ruby:3.4.13
 
 LABEL maintainer="SWO"
 LABEL version="0.1"
