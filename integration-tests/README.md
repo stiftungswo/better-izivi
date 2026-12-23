@@ -2,7 +2,7 @@
 
 Black-box HTTP tests for the Better-iZivi Rails API, written in TypeScript so
 they are unaffected by the Ruby/Rails upgrade they exist to guard (see
-`RailsUpgradeProcess.md`, step 1). They hit a running instance of the API
+`RAILS_UPGRADE_PROCESS.md`, step 1). They hit a running instance of the API
 over the network and assert on status codes and response shapes — they know
 nothing about the Ruby process behind the API.
 
@@ -52,19 +52,20 @@ client would use.
 
 ## Route coverage
 
-Every `rails routes` entry that's part of the actual API surface is
-exercised, cross-checked route by route against `bin/rails routes` — including
-both self-service Devise paths (`/v1/users/sign_in`, `/sign_out`, `/password`,
-`/validate`, and the bare `/v1/users` collection route for
-`registrations#update` / `#destroy`, which is a separate code path from the
-admin-facing `/v1/users/:id`) and every domain resource's index/show/create/
-update/destroy, PDF/XML exports, and calculator endpoints.
+The suite covers both self-service Devise paths (`/v1/users/sign_in`,
+`/sign_out`, `/password`, `/validate`, and the bare `/v1/users` collection
+route for `registrations#update` / `#destroy`, which is a separate code path
+from the admin-facing `/v1/users/:id`) and every domain resource's
+index/show/create/update/destroy, PDF/XML/docx exports, uploads and
+calculator endpoints.
 
-One thing is out of scope, not overlooked: Sidekiq's mounted web UI and the
-default Rails ActiveStorage routes are Rails/gem scaffolding, not application
-code — grepping the codebase for `has_one_attached` / `has_many_attached`
-turns up nothing, confirming ActiveStorage isn't actually used by this
-domain.
+Not covered here:
+
+- `GET /v1/formbricks_surveys`, which calls an external service (RSpec covers
+  it with a stubbed client).
+- Sidekiq's web UI.
+- `GET /v1/expense_sheet`, which maps to `expense_sheets#show` without an id
+  and so cannot succeed.
 
 Everything else, including `GET /v1/expenses_sheet_sick_days_dime`, is
 covered — see below for how that one works.
@@ -109,6 +110,16 @@ permission to `docker exec -u root` into the `api` container. If it's
 interrupted mid-run (e.g. `Ctrl-C`), the `api` container may be left pointed
 at the (by-then-stopped) mock — rerun `docker compose up -d --force-recreate
 api` to restore it.
+
+## Production smoke test
+
+The suite runs against the development image. `production-smoke.sh` covers
+what that cannot: it builds `api/prod.Dockerfile`, boots it in production mode
+against throwaway databases, and checks that a real Sidekiq worker processes a
+job and loads the cron schedule. It only needs `docker` and `curl`, and cleans
+up after itself.
+
+Both the suite and the smoke test run in CI on every pull request.
 
 ## Notes
 

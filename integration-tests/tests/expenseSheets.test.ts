@@ -1,4 +1,5 @@
 import { client, authHeaders } from '../src/client';
+import { expectPdf } from '../src/pdf';
 import { Session, signInAsAdmin } from '../src/auth';
 import {
   createConfirmedService,
@@ -52,9 +53,9 @@ describe('V1::ExpenseSheetsController', () => {
 
     const pdfResponse = await client.get(`/v1/expense_sheets/${expenseSheetId}.pdf`, {
       params: { token: admin.token },
+      responseType: 'arraybuffer',
     });
-    expect(pdfResponse.status).toBe(200);
-    expect(pdfResponse.headers['content-type']).toContain('pdf');
+    expectPdf(pdfResponse);
   });
 
   it('rejects expense sheet update from a non-admin', async () => {
@@ -133,6 +134,24 @@ describe('V1::ExpenseSheetsController', () => {
 
     expect(response.status).toBe(200);
     expect(Array.isArray(response.data)).toBe(true);
+  });
+
+  it('filters and paginates the index', async () => {
+    const { expenseSheets } = await freshExpenseSheets();
+    const headers = authHeaders(admin.token);
+    const list = async (params: Record<string, unknown>) => {
+      const response = await client.get('/v1/expense_sheets', { params, headers });
+      expect(response.status).toBe(200);
+      return response.data as { id: number; state: string }[];
+    };
+
+    const openId = expenseSheets[0].id;
+    expect((await list({})).map((sheet) => sheet.id)).toContain(openId);
+    expect((await list({ filter: 'pending' })).map((sheet) => sheet.id)).toContain(openId);
+    expect((await list({ filter: 'ready_for_payment' })).map((sheet) => sheet.id)).not.toContain(openId);
+
+    // The API returns one more item than asked for, so the frontend knows whether there is a next page.
+    expect(await list({ items: 1, site: 1 })).toHaveLength(2);
   });
 
   it('is admin-only for the index', async () => {

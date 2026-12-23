@@ -25,6 +25,9 @@ describe('V1::UsersController', () => {
         id: civilServant.userId,
         email: civilServantEmail,
         role: 'civil_servant',
+        birthday: '2005-01-01',
+        bank_iban: 'CH93 0076 2011 6238 5295 7',
+        zip: 8000,
       });
       expect(Array.isArray(response.data.services)).toBe(true);
       expect(Array.isArray(response.data.expense_sheets)).toBe(true);
@@ -99,6 +102,26 @@ describe('V1::UsersController', () => {
           human_readable_descriptions: expect.any(Array),
         })
       );
+    });
+  });
+
+  describe('#update', () => {
+    it('persists a civil servant changing their own profile', async () => {
+      const headers = authHeaders(civilServant.token);
+      const response = await client.put(`/v1/users/${civilServant.userId}`, { user: { city: 'Bern' } }, { headers });
+      expect(response.status).toBe(200);
+
+      const showResponse = await client.get(`/v1/users/${civilServant.userId}`, { headers });
+      expect(showResponse.data.city).toBe('Bern');
+    });
+
+    it('does not let a civil servant promote themselves to admin', async () => {
+      const headers = authHeaders(civilServant.token);
+      await client.put(`/v1/users/${civilServant.userId}`, { user: { role: 'admin' } }, { headers });
+
+      const showResponse = await client.get(`/v1/users/${civilServant.userId}`, { headers });
+      expect(showResponse.data.role).toBe('civil_servant');
+      expect((await client.get('/v1/users', { headers })).status).toBe(401);
     });
   });
 
