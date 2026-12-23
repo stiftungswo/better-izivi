@@ -138,6 +138,8 @@ describe('V1::ExpenseSheetsController', () => {
 
   it('filters and paginates the index', async () => {
     const { expenseSheets } = await freshExpenseSheets();
+    // One service may yield a single sheet, and the pagination check below needs two.
+    await freshExpenseSheets();
     const headers = authHeaders(admin.token);
     const list = async (params: Record<string, unknown>) => {
       const response = await client.get('/v1/expense_sheets', { params, headers });

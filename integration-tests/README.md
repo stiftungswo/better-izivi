@@ -64,8 +64,8 @@ Not covered here:
 - `GET /v1/formbricks_surveys`, which calls an external service (RSpec covers
   it with a stubbed client).
 - Sidekiq's web UI.
-- `GET /v1/expense_sheet`, which maps to `expense_sheets#show` without an id
-  and so cannot succeed.
+- `GET /v1/expense_sheet`, an alias for `expense_sheets#show` that takes the id
+  as a query parameter (`?id=123`).
 
 Everything else, including `GET /v1/expenses_sheet_sick_days_dime`, is
 covered — see below for how that one works.
