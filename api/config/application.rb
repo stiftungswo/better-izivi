@@ -24,6 +24,10 @@ module Api
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 5.2
 
+    # Files are only stored and downloaded, never resized. Without this, Rails 8.1
+    # warns at boot that the image_processing gem is missing.
+    config.active_storage.variant_processor = :disabled
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files
