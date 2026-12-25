@@ -67,15 +67,10 @@ group :development do
   gem 'bullet'
   gem 'letter_opener'
   gem 'listen', '>= 3.0.5', '< 3.8'
-  # Ruby 3.4 dropped `mutex_m` from the default gems bundled with the
-  # interpreter; spring-watcher-listen still requires it.
-  gem 'mutex_m'
   # Ruby 3.4 dropped `kconv` from the default gems bundled with the
   # interpreter; letter_opener still requires it. The `nkf` gem ships the
   # same lib/kconv.rb shim, so pulling it in restores `require 'kconv'`.
   gem 'nkf'
-  gem 'spring'
-  gem 'spring-watcher-listen', '~> 2.0.0'
 end
 
 group :test do
